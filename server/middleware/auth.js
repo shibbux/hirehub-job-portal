@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const getJwtSecret = require('../config/jwtSecret');
 
 // Verify JWT and attach the user (without password) to req.user
 const protect = async (req, res, next) => {
@@ -9,7 +10,7 @@ const protect = async (req, res, next) => {
   }
   try {
     const token = header.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, getJwtSecret());
     req.user = await User.findById(decoded.id);
     if (!req.user) {
       return res.status(401).json({ message: 'Not authorized, user not found' });

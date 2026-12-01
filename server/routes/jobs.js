@@ -1,9 +1,16 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Job = require('../models/Job');
 const Application = require('../models/Application');
 const { protect, employerOnly } = require('../middleware/auth');
 
 const router = express.Router();
+
+// Escape user input before building a RegExp — raw input like "[" or "("
+// made `new RegExp()` throw a SyntaxError, which surfaced as a 500.
+const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 // GET /api/jobs — public list with keyword search, location & type filters, pagination
 router.get('/', async (req, res, next) => {
@@ -11,10 +18,10 @@ router.get('/', async (req, res, next) => {
     const { keyword = '', location = '', type = '', page = 1, limit = 9 } = req.query;
     const query = {};
     if (keyword) {
-      const rx = new RegExp(keyword, 'i');
+      const rx = new RegExp(escapeRegExp(keyword), 'i');
       query.$or = [{ title: rx }, { company: rx }, { description: rx }, { skills: rx }];
     }
-    if (location) query.location = new RegExp(location, 'i');
+    if (location) query.location = new RegExp(escapeRegExp(location), 'i');
     if (type) query.type = type;
 
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
@@ -61,6 +68,9 @@ router.get('/mine', protect, employerOnly, async (req, res, next) => {
 // GET /api/jobs/:id — public detail
 router.get('/:id', async (req, res, next) => {
   try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid job id' });
+    }
     const job = await Job.findById(req.params.id).populate('postedBy', 'name company email');
     if (!job) return res.status(404).json({ message: 'Job not found' });
     res.json(job);
@@ -106,6 +116,9 @@ router.post('/', protect, employerOnly, async (req, res, next) => {
 // PUT /api/jobs/:id — employer edits own job
 router.put('/:id', protect, employerOnly, async (req, res, next) => {
   try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid job id' });
+    }
     const job = await Job.findById(req.params.id);
     if (!job) return res.status(404).json({ message: 'Job not found' });
     if (job.postedBy.toString() !== req.user._id.toString()) {
@@ -131,6 +144,9 @@ router.put('/:id', protect, employerOnly, async (req, res, next) => {
 // DELETE /api/jobs/:id — employer deletes own job
 router.delete('/:id', protect, employerOnly, async (req, res, next) => {
   try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid job id' });
+    }
     const job = await Job.findById(req.params.id);
     if (!job) return res.status(404).json({ message: 'Job not found' });
     if (job.postedBy.toString() !== req.user._id.toString()) {

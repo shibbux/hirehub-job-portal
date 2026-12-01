@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
+const getJwtSecret = require('../config/jwtSecret');
 
 const router = express.Router();
 
@@ -16,8 +17,7 @@ const authLimiter = rateLimit({
 });
 router.use(authLimiter);
 
-const generateToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
+const generateToken = (id) => jwt.sign({ id }, getJwtSecret(), { expiresIn: '30d' });
 
 const publicUser = (user) => ({
   _id: user._id,
@@ -35,6 +35,14 @@ router.post('/register', async (req, res, next) => {
     if (!name || !email || !password || !role) {
       return res.status(400).json({ message: 'Name, email, password and role are required' });
     }
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      typeof role !== 'string'
+    ) {
+      return res.status(400).json({ message: 'Name, email, password and role must be text values' });
+    }
     if (!['candidate', 'employer'].includes(role)) {
       return res.status(400).json({ message: 'Role must be candidate or employer' });
     }
@@ -42,7 +50,13 @@ router.post('/register', async (req, res, next) => {
     if (exists) {
       return res.status(400).json({ message: 'An account with this email already exists' });
     }
-    const user = await User.create({ name, email, password, role, company: company || '' });
+    const user = await User.create({
+      name,
+      email,
+      password,
+      role,
+      company: typeof company === 'string' ? company : '',
+    });
     res.status(201).json({ ...publicUser(user), token: generateToken(user._id) });
   } catch (err) {
     next(err);
@@ -55,6 +69,9 @@ router.post('/login', async (req, res, next) => {
     const { email, password } = req.body;
     if (!email || !password) {
       return res.status(400).json({ message: 'Email and password are required' });
+    }
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ message: 'Email and password must be text values' });
     }
     const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
     if (!user || !(await user.matchPassword(password))) {

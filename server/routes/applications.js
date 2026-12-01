@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Application = require('../models/Application');
 const Job = require('../models/Job');
 const { protect, employerOnly, candidateOnly } = require('../middleware/auth');
@@ -6,11 +7,16 @@ const { protect, employerOnly, candidateOnly } = require('../middleware/auth');
 const router = express.Router();
 const STATUSES = ['Applied', 'Shortlisted', 'Rejected', 'Interview'];
 
+// Guard id params up front — a malformed id used to throw a Mongoose
+// CastError inside findById, which surfaced as a 500 instead of a 400.
+const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+
 // POST /api/applications — candidate applies to a job
 router.post('/', protect, candidateOnly, async (req, res, next) => {
   try {
     const { jobId, coverNote } = req.body;
     if (!jobId) return res.status(400).json({ message: 'jobId is required' });
+    if (!isValidId(jobId)) return res.status(400).json({ message: 'Invalid job id' });
 
     const job = await Job.findById(jobId);
     if (!job) return res.status(404).json({ message: 'Job not found' });
@@ -55,6 +61,9 @@ router.get('/my', protect, candidateOnly, async (req, res, next) => {
 // GET /api/applications/job/:jobId — employer views applicants for own job
 router.get('/job/:jobId', protect, employerOnly, async (req, res, next) => {
   try {
+    if (!isValidId(req.params.jobId)) {
+      return res.status(400).json({ message: 'Invalid job id' });
+    }
     const job = await Job.findById(req.params.jobId);
     if (!job) return res.status(404).json({ message: 'Job not found' });
     if (job.postedBy.toString() !== req.user._id.toString()) {
@@ -72,6 +81,9 @@ router.get('/job/:jobId', protect, employerOnly, async (req, res, next) => {
 // DELETE /api/applications/:id — candidate withdraws their own application
 router.delete('/:id', protect, candidateOnly, async (req, res, next) => {
   try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid application id' });
+    }
     const application = await Application.findById(req.params.id);
     if (!application) return res.status(404).json({ message: 'Application not found' });
     if (application.candidate.toString() !== req.user._id.toString()) {
@@ -90,6 +102,9 @@ router.put('/:id/status', protect, employerOnly, async (req, res, next) => {
     const { status } = req.body;
     if (!STATUSES.includes(status)) {
       return res.status(400).json({ message: `Status must be one of: ${STATUSES.join(', ')}` });
+    }
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid application id' });
     }
     const application = await Application.findById(req.params.id);
     if (!application) return res.status(404).json({ message: 'Application not found' });

@@ -175,13 +175,17 @@ cd ../client
 npm install
 ```
 
-### 4. Configure the environment
+### 4. Configure the environment ⚠️ don't skip this step
 
 ```bash
 cd ../server
 cp .env.example .env
-# edit .env — set MONGO_URI and a strong JWT_SECRET (see below)
+# then edit .env — set MONGO_URI and a strong JWT_SECRET (see below)
 ```
+
+> If you skip this, the server still starts in **dev fallback mode** (local
+> MongoDB + a built-in dev JWT secret) and prints loud `⚠` warnings — fine for
+> a quick look, **not** safe for deployment. Always create the `.env` for real use.
 
 ---
 
@@ -191,9 +195,13 @@ Server configuration lives in `server/.env`:
 
 | Variable     | Required | Example                                | Description                          |
 |--------------|----------|----------------------------------------|--------------------------------------|
-| `MONGO_URI`  | ✅       | `mongodb://127.0.0.1:27017/hirehub`    | MongoDB connection string            |
-| `JWT_SECRET` | ✅       | `change-this-to-a-long-random-string`  | Secret used to sign JWTs             |
+| `MONGO_URI`  | Recommended | `mongodb://127.0.0.1:27017/hirehub` | MongoDB connection string. If unset, falls back to this local URI with a startup warning |
+| `JWT_SECRET` | Recommended | `change-this-to-a-long-random-string` | Secret used to sign JWTs. If unset, a built-in **dev-only** fallback is used with a startup warning — never deploy without a real secret |
 | `PORT`       | ❌       | `5000`                                 | API port (default `5000`)            |
+
+If MongoDB is unreachable at startup, the server exits with one clear line
+telling you to check that MongoDB is running and that `MONGO_URI` is correct —
+no stack dump to dig through.
 
 Example `server/.env`:
 

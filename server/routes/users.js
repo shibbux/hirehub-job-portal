@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Job = require('../models/Job');
 const { protect, candidateOnly } = require('../middleware/auth');
 
@@ -17,6 +18,9 @@ router.get('/saved', protect, candidateOnly, async (req, res, next) => {
 // POST /api/users/saved/:jobId — save a job
 router.post('/saved/:jobId', protect, candidateOnly, async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.jobId)) {
+      return res.status(400).json({ message: 'Invalid job id' });
+    }
     const job = await Job.findById(req.params.jobId);
     if (!job) return res.status(404).json({ message: 'Job not found' });
     if (!req.user.savedJobs.some((id) => id.toString() === job._id.toString())) {
